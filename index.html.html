@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Highway Racer – 2D Autospiel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#101827;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:center;padding:18px}
+.game{width:min(100%,430px);display:flex;flex-direction:column;gap:12px}
+.hud{display:flex;justify-content:space-between;align-items:center;background:#172438;border-radius:14px;padding:12px 16px}
+.small{font-size:11px;opacity:.7;letter-spacing:1px}.number{font-size:25px;font-weight:bold;margin-top:3px}
+#status{font-size:13px;font-weight:bold;color:#4ade80}
+.stage{position:relative;overflow:hidden;border-radius:14px;background:#253b30}
+canvas{display:block;width:100%;height:auto;aspect-ratio:2/3;touch-action:none}
+.overlay{position:absolute;inset:0;background:#07111dcc;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:13px}
+.overlay h1{font-size:26px;margin:0}.overlay p{margin:0;font-size:14px;opacity:.85}
+button{border:0;border-radius:12px;background:#263c59;color:white;font-weight:bold;cursor:pointer;touch-action:none}
+button:active{filter:brightness(1.35);transform:scale(.97)}
+.start{background:#facc15;color:#111;padding:14px 28px;font-size:15px}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.controls button{padding:16px 5px;font-size:20px;min-height:55px}
+.controls .brake{font-size:12px}
+.hint{text-align:center;font-size:12px;opacity:.7;line-height:1.5}
+</style>
+</head>
+<body>
+<main class="game">
+  <header class="hud">
+    <div><div class="small">PUNKTE</div><div class="number" id="score">0</div></div>
+    <div><div class="small">ZEIT</div><div class="number" id="timer">00:00</div></div>
+    <div><div class="small">BESTWERT</div><div class="number" id="best">0</div></div>
+    <div id="status">BEREIT</div>
+  </header>
+  <div class="stage">
+    <canvas id="road" width="360" height="540" aria-label="2D-Autospiel"></canvas>
+    <div class="overlay" id="overlay">
+      <div style="font-size:46px">🏎️</div>
+      <h1>HIGHWAY RACER</h1>
+      <p>Weiche Autos und großen LKW aus! Manchmal kommen Fahrzeuge nebeneinander.</p>
+      <button class="start" id="start">SPIEL STARTEN</button>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="left" aria-label="Nach links">◀</button>
+    <button class="brake" id="brake">BREMSEN</button>
+    <button id="right" aria-label="Nach rechts">▶</button>
+  </div>
+  <div class="hint" id="difficulty">Schwierigkeit: Leicht</div>
+  <div class="hint">Steuerung: Pfeiltasten oder A / D<br>Am Handy kannst du die Tasten gedrückt halten.</div>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById('road');
+  const ctx = canvas.getContext('2d');
+  const W = 360, H = 540;
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const statusEl = document.getElementById('status');
+  const timerEl = document.getElementById('timer');
+  const difficultyEl = document.getElementById('difficulty');
+  const overlay = document.getElementById('overlay');
+  const lanes = [90, 180, 270];
+  let car, traffic, score, speed, frame, lines, playing, animation;
+  const keys = {left:false, right:false, brake:false};
+  let best = Number(localStorage.getItem('highwayRacerBest') || 0);
+  bestEl.textContent = best;
+
+  function drawCar(x,y,color,isPlayer=false,type='car') {
+    const w = isPlayer ? 46 : (type === 'truck' ? 72 : 56);
+    const h = isPlayer ? 74 : (type === 'truck' ? 112 : 82);
+    if (type === 'truck' && !isPlayer) {
+      // Großer LKW mit Ladefläche, Fahrerhaus und Rädern
+      ctx.fillStyle = '#111';
+      ctx.fillRect(x-w/2-3,y-h/2+8,7,22); ctx.fillRect(x+w/2-4,y-h/2+8,7,22);
+      ctx.fillRect(x-w/2-3,y+h/2-30,7,22); ctx.fillRect(x+w/2-4,y+h/2-30,7,22);
+      ctx.fillStyle = '#d1d5db'; ctx.fillRect(x-w/2,y-h/2+28,w,h-32);
+      ctx.fillStyle = color; ctx.fillRect(x-w/2+3,y-h/2+31,w-6,h-38);
+      ctx.fillStyle = '#263445'; ctx.fillRect(x-w/2+7,y-h/2+5,w-14,35);
+      ctx.fillStyle = '#a5e6f5'; ctx.fillRect(x-w/2+11,y-h/2+10,w-22,17);
+      ctx.fillStyle = '#fff4a8'; ctx.fillRect(x-w/2+5,y-h/2+3,9,6); ctx.fillRect(x+w/2-14,y-h/2+3,9,6);
+      ctx.fillStyle = '#222'; ctx.fillRect(x-w/2+5,y+h/2-13,w-10,5);
+      return;
+    }
+    ctx.fillStyle = '#111'; ctx.fillRect(x-w/2-3,y-h/2+8,w+6,h-16);
+    ctx.fillStyle = color; ctx.fillRect(x-w/2,y-h/2,w,h);
+    ctx.fillStyle = '#a5e6f5'; ctx.fillRect(x-w/2+7,y-h/2+9,w-14,18);
+    ctx.fillStyle = '#172c43'; ctx.fillRect(x-w/2+7,y+2,w-14,19);
+    ctx.fillStyle = '#fff4a8';
+    ctx.fillRect(x-w/2+4,y-h/2,9,6); ctx.fillRect(x+w/2-13,y-h/2,9,6);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(x-w/2-3,y+h/2-22,6,14); ctx.fillRect(x+w/2-3,y+h/2-22,6,14);
+  }
+
+  function drawRoad() {
+    ctx.fillStyle = '#347b42'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#343b43'; ctx.fillRect(36,0,288,H);
+    ctx.fillStyle = '#eee'; ctx.fillRect(34,0,4,H); ctx.fillRect(322,0,4,H);
+    ctx.strokeStyle = '#e9e9e9'; ctx.lineWidth = 4;
+    ctx.setLineDash([30,25]); ctx.lineDashOffset = -lines;
+    [132,228].forEach(x => {ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();});
+    ctx.setLineDash([]);
+    lines = (lines + speed) % 55;
+  }
+
+  function draw() {
+    drawRoad();
+    traffic.forEach(t => drawCar(t.x,t.y,t.color,false,t.type));
+    drawCar(car.x,car.y,'#e83b32',true);
+  }
+
+  function endGame() {
+    playing = false;
+    cancelAnimationFrame(animation);
+    statusEl.textContent = 'GAME OVER';
+    statusEl.style.color = '#fb7185';
+    if (score > best) {
+      best = score;
+      localStorage.setItem('highwayRacerBest', String(best));
+      bestEl.textContent = best;
+    }
+    overlay.innerHTML = `<div style="font-size:46px">💥</div><h1>UNFALL!</h1><p>Deine Punkte: ${score}</p><button class="start" id="again">NOCHMAL SPIELEN</button>`;
+    overlay.style.display = 'flex';
+    document.getElementById('again').addEventListener('click', startGame);
+  }
+
+  function startGame() {
+    car = {x:180,y:445};
+    traffic = [];
+    score = 0; speed = 4; frame = 0; lines = 0;
+    Object.keys(keys).forEach(k => keys[k] = false);
+    scoreEl.textContent = '0';
+    timerEl.textContent = '00:00';
+    difficultyEl.textContent = 'Schwierigkeit: Leicht';
+    statusEl.textContent = 'FAHRT LÄUFT';
+    statusEl.style.color = '#4ade80';
+    overlay.style.display = 'none';
+    playing = true;
+    draw();
+    animation = requestAnimationFrame(update);
+  }
+
+  function update() {
+    if (!playing) return;
+    frame++;
+    const elapsed = Math.floor(frame / 60);
+    const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const seconds = String(elapsed % 60).padStart(2, '0');
+    timerEl.textContent = minutes + ':' + seconds;
+    score = elapsed * 10;
+    scoreEl.textContent = score;
+
+    // Das Spiel wird mit jeder überstandenen Zeitspanne schwieriger.
+    speed = 4 + Math.min(elapsed * 0.18, 7);
+    const level = Math.min(10, Math.floor(elapsed / 10) + 1);
+    const labels = ['Leicht','Normal','Anspruchsvoll','Schwer','Sehr schwer','Profi','Extrem','Extrem +','Meister','Unmöglich'];
+    difficultyEl.textContent = 'Schwierigkeit: ' + labels[level - 1] + ' · Level ' + level;
+
+    if (keys.left) car.x -= 5;
+    if (keys.right) car.x += 5;
+    car.x = Math.max(60, Math.min(300, car.x));
+
+    const spawnEvery = Math.max(22, 65 - Math.floor(elapsed * 1.15));
+    if (frame % spawnEvery === 0) {
+      const colors = ['#3485e8','#f5b82e','#9b6ade','#eeeeee','#25a77b'];
+      const freeLanes = lanes.filter(lane => !traffic.some(t => t.x === lane && t.y < 145));
+      if (freeLanes.length) {
+        // Manchmal kommen zwei Fahrzeuge nebeneinander: Es bleibt eine Ausweichspur.
+        const count = freeLanes.length >= 2 && Math.random() < 0.28 ? 2 : 1;
+        for (let n=0; n<count; n++) {
+          const pick = Math.floor(Math.random()*freeLanes.length);
+          const lane = freeLanes.splice(pick,1)[0];
+          const isTruck = Math.random() < (0.18 + Math.min(elapsed*0.006,0.12));
+          traffic.push({
+            x:lane, y:isTruck ? -65 : -45,
+            color:colors[Math.floor(Math.random()*colors.length)],
+            type:isTruck ? 'truck' : 'car',
+            width:isTruck ? 72 : 56,
+            height:isTruck ? 112 : 82
+          });
+        }
+      }
+    }
+    traffic.forEach(t => t.y += speed * (keys.brake ? 0.55 : 1));
+    traffic = traffic.filter(t => t.y < H + 70);
+
+    // Rechteck-Kollision: Zwischen zwei breiten Autos passt dein Wagen nicht hindurch.
+    const playerW = 46, playerH = 74;
+    for (const t of traffic) {
+      if (Math.abs(t.x-car.x) < (playerW+t.width)/2 - 2 &&
+          Math.abs(t.y-car.y) < (playerH+t.height)/2 - 4) {
+        endGame(); return;
+      }
+    }
+    draw();
+    animation = requestAnimationFrame(update);
+  }
+
+  function holdButton(id, key) {
+    const button = document.getElementById(id);
+    button.addEventListener('pointerdown', e => {
+      e.preventDefault(); keys[key] = true;
+      if (button.setPointerCapture) button.setPointerCapture(e.pointerId);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(event =>
+      button.addEventListener(event, () => keys[key] = false)
+    );
+  }
+  holdButton('left','left');
+  holdButton('right','right');
+  holdButton('brake','brake');
+
+  function setKey(e, value) {
+    const k = e.key.toLowerCase();
+    if (['arrowleft','arrowright','arrowdown',' '].includes(k)) e.preventDefault();
+    if (k === 'arrowleft' || k === 'a') keys.left = value;
+    if (k === 'arrowright' || k === 'd') keys.right = value;
+    if (k === 'arrowdown' || k === ' ') keys.brake = value;
+  }
+  window.addEventListener('keydown', e => setKey(e,true));
+  window.addEventListener('keyup', e => setKey(e,false));
+  window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k]=false));
+
+  document.getElementById('start').addEventListener('click', startGame);
+  car = {x:180,y:445}; traffic=[]; score=0; speed=4; frame=0; lines=0;
+  timerEl.textContent = '00:00';
+  difficultyEl.textContent = 'Schwierigkeit: Leicht';
+  draw();
+})();
+</script>
+</body>
+</html>
