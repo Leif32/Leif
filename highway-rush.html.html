@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Highway Rush</title>
+<style>
+:root{--bg:#08111f;--panel:#111f33;--panel2:#172941;--cyan:#39d9ff;--green:#69f0ae;--muted:#9bb0c9;--white:#f4f8ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172b46,#07101d 65%);color:var(--white);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
+button{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;color:#06111d;background:var(--cyan);cursor:pointer;transition:.15s}
+button:hover{transform:translateY(-2px);filter:brightness(1.1)}button.secondary{background:#263b56;color:var(--white)}button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.wrap{max-width:1050px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:2px}.logo span{color:var(--cyan)}.small{color:var(--muted);font-size:13px}
+.panel{background:linear-gradient(145deg,rgba(23,41,65,.96),rgba(12,25,42,.96));border:1px solid #29425f;border-radius:20px;padding:22px;box-shadow:0 16px 45px #0005}
+.menu{margin:28px auto;max-width:760px;text-align:center}.menu p{color:var(--muted);line-height:1.5}.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stat{background:#0b192a;border-radius:13px;padding:13px}.stat b{display:block;font-size:22px;color:var(--cyan);margin-top:5px}
+h2{margin:0 0 15px}h3{margin:0 0 8px}.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px}.tile{background:#0b192a;border:1px solid #29425f;border-radius:15px;padding:15px;text-align:left}.tile p{color:var(--muted);font-size:13px;min-height:32px}.tile button{width:100%;margin-top:8px}.car-preview{height:95px;display:grid;place-items:center}
+.car{width:48px;height:82px;border-radius:13px 13px 9px 9px;position:relative;box-shadow:0 0 18px #39d9ff55;border:2px solid #ffffff55}
+.car:before{content:"";position:absolute;left:8px;right:8px;top:15px;height:24px;border-radius:7px;background:#aeeeffaa}
+.car:after{content:"";position:absolute;left:-5px;right:-5px;top:17px;height:12px;border-left:5px solid #101820;border-right:5px solid #101820;box-shadow:0 38px 0 #101820}
+#gameArea{max-width:520px;margin:18px auto;position:relative}
+canvas{display:block;width:100%;height:auto;border-radius:16px;border:2px solid #38516d;background:#202a34}
+.hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px;color:var(--muted);font-weight:bold}
+.hud span{color:var(--cyan)}.gameBtns{display:flex;justify-content:center;gap:12px;margin-top:12px}.gameBtns button{min-width:90px}
+.levelrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.progress{height:8px;background:#263b56;border-radius:9px;overflow:hidden}.progress i{display:block;height:100%;background:var(--green)}
+.notice{padding:12px;background:#102c32;border:1px solid #1e6d70;border-radius:12px;color:#b9f8ee;font-size:13px;margin-top:14px}
+@media(max-width:600px){.wrap{padding:13px}.panel{padding:16px}.stats{grid-template-columns:1fr 1fr}.menu{margin-top:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><div><div class="logo">HIGHWAY <span>RUSH</span></div><div class="small">Dein Autobahn-Überlebensspiel</div></div><div class="small">Spielstand wird automatisch gespeichert</div></div>
+
+ <section id="home" class="panel menu">
+  <h2>Bereit für die Autobahn?</h2><p>Weiche dem Verkehr aus, sammle Strecke und schalte neue Autos frei. Schaffst du den Highscore?</p>
+  <div class="stats"><div class="stat">Beste Strecke<b id="bestHome">0 m</b></div><div class="stat">Highscore<b id="scoreHome">0</b></div><div class="stat">Autos<b id="skinsHome">1 / 7</b></div></div>
+  <div class="actions"><button onclick="show('levels')">Spielen</button><button class="secondary" onclick="show('garage')">Garage</button><button class="secondary" onclick="show('daily')">Tägliche Aufgaben</button><button class="secondary" onclick="show('stats')">Statistiken</button></div>
+  <div class="notice">Tipp: In Level 1 gibt es extra viel Platz und langsamen Verkehr. Die Schwierigkeit steigt erst nach und nach.</div>
+ </section>
+
+ <section id="levels" class="panel hidden"><div class="levelrow"><h2>Level auswählen</h2><button class="secondary" onclick="show('home')">Zurück</button></div><div id="levelGrid" class="grid"></div></section>
+ <section id="garage" class="panel hidden"><div class="levelrow"><h2>Garage</h2><button class="secondary" onclick="show('home')">Zurück</button></div><p class="small">Wähle dein Auto. Gesperrte Skins zeigen dir, was du dafür schaffen musst.</p><div id="skinGrid" class="grid"></div></section>
+ <section id="daily" class="panel hidden"><div class="levelrow"><h2>Tägliche Herausforderungen</h2><button class="secondary" onclick="show('home')">Zurück</button></div><p class="small">Die Aufgaben wechseln täglich. Dein Fortschritt bleibt für den heutigen Tag gespeichert.</p><div id="dailyGrid" class="grid"></div></section>
+ <section id="stats" class="panel hidden"><div class="levelrow"><h2>Statistiken</h2><button class="secondary" onclick="show('home')">Zurück</button></div><div id="statsContent"></div></section>
+
+ <section id="game" class="panel hidden">
+  <div class="hud"><div>Level <span id="hudLevel">1</span></div><div>Strecke <span id="hudDist">0 m</span></div><div>Punkte <span id="hudScore">0</span></div><div>Zeit <span id="hudTime">0 s</span></div></div>
+  <div id="gameArea"><canvas id="canvas" width="480" height="700"></canvas></div>
+  <div class="gameBtns"><button class="secondary" id="leftBtn">◀ Links</button><button class="secondary" id="brakeBtn">Bremsen</button><button class="secondary" id="rightBtn">Rechts ▶</button></div>
+  <div class="actions"><button class="secondary" onclick="quitGame()">Menü</button></div>
+ </section>
+ <section id="over" class="panel menu hidden"><h2>Fahrt beendet!</h2><p id="overText"></p><div class="stats"><div class="stat">Strecke<b id="overDist">0 m</b></div><div class="stat">Punkte<b id="overScore">0</b></div><div class="stat">Zeit<b id="overTime">0 s</b></div></div><div id="unlockText" class="notice hidden"></div><div class="actions"><button onclick="startGame(currentLevel)">Nochmal spielen</button><button class="secondary" onclick="show('home')">Hauptmenü</button></div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const defaultData={best:0,high:0,total:0,bestTime:0,unlocked:[0],selected:0,levelUnlocked:1,played:0,clean:0,dailyDate:"",daily:{},dailyDone:[]};
+let data;try{data={...defaultData,...JSON.parse(localStorage.getItem('hr_save')||'{}')}}catch(e){data={...defaultData}}
+function save(){localStorage.setItem('hr_save',JSON.stringify(data))}
+const skins=[
+ {name:"Starter",color:"#20b9ed",desc:"Dein erstes Auto",need:"Von Anfang an verfügbar",ok:()=>true},
+ {name:"Sport",color:"#f04d55",desc:"Sportlicher Look",need:"1.000 Meter insgesamt fahren",ok:()=>data.total>=1000},
+ {name:"Polizei",color:"#e8eef5",desc:"Mit blauem Licht-Look",need:"3 Minuten in einer Runde überleben",ok:()=>data.bestTime>=180},
+ {name:"Neon",color:"#a45cff",desc:"Leuchtet auf der Straße",need:"5.000 Meter insgesamt fahren",ok:()=>data.total>=5000},
+ {name:"Gold",color:"#f5bd35",desc:"Goldener Spezialwagen",need:"500 Punkte in einer Runde erreichen",ok:()=>data.high>=500},
+ {name:"Rennwagen",color:"#59d68a",desc:"Für echte Profis",need:"5 Runden ohne Unfall beenden",ok:()=>data.clean>=5},
+ {name:"Eisblau",color:"#8df3ed",desc:"Seltener Spezial-Skin",need:"Eine tägliche Aufgabe abschließen",ok:()=>data.dailyDone.length>=1}
+];
+const levels=[
+ {name:"Einsteiger",speed:2.1,spawn:1050,lanes:3,desc:"Viel Platz, langsamer Verkehr."},
+ {name:"Locker",speed:2.7,spawn:900,lanes:3,desc:"Etwas mehr Verkehr."},
+ {name:"Rush Hour",speed:3.3,spawn:790,lanes:4,desc:"Mehr Fahrzeuge und LKWs."},
+ {name:"Stadtverkehr",speed:4.0,spawn:690,lanes:4,desc:"Dichterer Verkehr."},
+ {name:"Profi",speed:4.7,spawn:610,lanes:4,desc:"Schnell und anspruchsvoll."}
+];
+let currentLevel=0;
+function show(id){['home','levels','garage','daily','stats','game','over'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='home')refreshHome();if(id==='levels')renderLevels();if(id==='garage')renderGarage();if(id==='daily')renderDaily();if(id==='stats')renderStats()}
+function refreshHome(){$('bestHome').textContent=data.best+' m';$('scoreHome').textContent=data.high;$('skinsHome').textContent=data.unlocked.length+' / '+skins.length}
+function renderLevels(){$('levelGrid').innerHTML=levels.map((l,i)=>`<div class="tile"><h3>Level ${i+1}: ${l.name}</h3><p>${l.desc}</p><button ${i+1>data.levelUnlocked?'disabled':''} onclick="startGame(${i})">${i+1>data.levelUnlocked?'Noch gesperrt':'Level starten'}</button></div>`).join('')}
+function renderGarage(){$('skinGrid').innerHTML=skins.map((s,i)=>{let open=data.unlocked.includes(i)||s.ok();if(open&&!data.unlocked.includes(i)){data.unlocked.push(i);save()}return `<div class="tile"><div class="car-preview"><div class="car" style="background:${s.color}"></div></div><h3>${s.name} ${data.selected===i?'✓':''}</h3><p>${open?s.desc:'🔒 '+s.need}</p><button ${!open?'disabled':''} onclick="selectSkin(${i})">${data.selected===i?'Ausgewählt':open?'Auswählen':'Gesperrt'}</button></div>`}).join('')}
+function selectSkin(i){data.selected=i;save();renderGarage()}
+function dateKey(){return new Date().toLocaleDateString('sv-SE')}
+function setupDaily(){let today=dateKey();if(data.dailyDate!==today){data.dailyDate=today;data.daily={distance:0,time:0,dodge:0};data.dailyDone=[];save()}}
+const tasks=[{id:'distance',name:'Streckenjäger',desc:'Fahre heute insgesamt 2.000 Meter.',goal:2000,unit:'m'},{id:'time',name:'Durchhalten',desc:'Überlebe heute insgesamt 180 Sekunden.',goal:180,unit:'s'},{id:'dodge',name:'Ausweichprofi',desc:'Weiche heute 25 Fahrzeugen aus.',goal:25,unit:'Autos'}];
+function renderDaily(){setupDaily();$('dailyGrid').innerHTML=tasks.map(t=>{let v=Math.min(data.daily[t.id]||0,t.goal),done=data.dailyDone.includes(t.id);return `<div class="tile"><h3>${t.name} ${done?'✓':''}</h3><p>${t.desc}</p><div class="progress"><i style="width:${v/t.goal*100}%"></i></div><p>${v} / ${t.goal} ${t.unit}</p><b>${done?'Belohnung erhalten':'Belohnung: Fortschritt für Spezial-Skins'}</b></div>`}).join('')}
+function renderStats(){$('statsContent').innerHTML=`<div class="stats"><div class="stat">Beste Strecke<b>${data.best} m</b></div><div class="stat">Highscore<b>${data.high}</b></div><div class="stat">Gesamtstrecke<b>${data.total} m</b></div><div class="stat">Beste Zeit<b>${data.bestTime} s</b></div><div class="stat">Runden gespielt<b>${data.played}</b></div><div class="stat">Unfallfreie Runden<b>${data.clean}</b></div></div><p>Freigeschaltete Level: ${data.levelUnlocked} / ${levels.length}</p>`}
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+let running=false,raf,last=0,elapsed=0,distance=0,score=0,spawnTimer=0,roadOffset=0,traffic=[],player={lane:1,x:0,y:570,w:42,h:72},braking=false,passed=0;
+function startGame(level){currentLevel=level;show('game');let cfg=levels[level];$('hudLevel').textContent=level+1;elapsed=distance=score=spawnTimer=roadOffset=passed=0;traffic=[];player.lane=Math.floor(cfg.lanes/2);player.w=42;player.h=72;player.y=570;player.x=laneX(player.lane);braking=false;running=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function laneCount(){return levels[currentLevel].lanes}
+function laneX(l){let roadW=360,left=60;return left+(roadW/laneCount())*(l+.5)-player.w/2}
+function drawCar(x,y,w,h,color,truck=false){ctx.fillStyle='#070d15';ctx.fillRect(x-4,y+12,5,16);ctx.fillRect(x+w-1,y+12,5,16);ctx.fillRect(x-4,y+h-27,5,16);ctx.fillRect(x+w-1,y+h-27,5,16);ctx.fillStyle=color;roundRect(x,y,w,h,9);ctx.fill();ctx.fillStyle=truck?'#dce7ed':'#a9eaff';roundRect(x+7,y+12,w-14,truck?22:24,5);ctx.fill();ctx.fillStyle='#fff4c2';ctx.fillRect(x+5,y+4,7,4);ctx.fillRect(x+w-12,y+4,7,4);ctx.fillStyle='#f34e57';ctx.fillRect(x+5,y+h-7,7,4);ctx.fillRect(x+w-12,y+h-7,7,4)}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function draw(){let W=480,H=700;ctx.clearRect(0,0,W,H);ctx.fillStyle='#28734b';ctx.fillRect(0,0,W,H);ctx.fillStyle='#303943';ctx.fillRect(60,0,360,H);ctx.fillStyle='#e7e8d8';ctx.fillRect(55,0,5,H);ctx.fillRect(420,0,5,H);ctx.strokeStyle='#e5e9ec';ctx.lineWidth=4;ctx.setLineDash([35,28]);ctx.lineDashOffset=-roadOffset;for(let i=1;i<laneCount();i++){let x=60+360/laneCount()*i;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}ctx.setLineDash([]);traffic.forEach(t=>drawCar(t.x,t.y,t.w,t.h,t.color,t.truck));drawCar(player.x,player.y,player.w,player.h,skins[data.selected].color);ctx.fillStyle='#fff';ctx.font='14px Arial';ctx.fillText('HIGHWAY RUSH',14,25)}
+function spawn(){let cfg=levels[currentLevel],lanes=cfg.lanes;let candidates=[];for(let l=0;l<lanes;l++){let clear=traffic.every(t=>t.lane!==l||t.y>155||t.y<-145);if(clear)candidates.push(l)}if(!candidates.length)return;let lane=candidates[Math.floor(Math.random()*candidates.length)];let truck=Math.random()<(currentLevel<2?.12:.25);let w=truck?48:40,h=truck?105:70;let x=60+(360/lanes)*(lane+.5)-w/2;traffic.push({lane,x,y:-h-20,w,h,truck,color:truck?'#e4a33a':['#e14d59','#4da6e8','#d6dce5','#8c68dc'][Math.floor(Math.random()*4)],speed:cfg.speed*(truck?.78:.95)+Math.random()*.6,passed:false})}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;let cfg=levels[currentLevel];elapsed+=dt;let pace=braking?.48:1;let speed=cfg.speed*(1+Math.min(elapsed/110,.45))*pace;roadOffset=(roadOffset+speed*dt*65)%63;spawnTimer+=dt*1000;
+let spawnEvery=Math.max(currentLevel===0?1050:cfg.spawn, cfg.spawn-(currentLevel===0?0:Math.min(elapsed*1.1,130)));
+if(spawnTimer>spawnEvery){spawnTimer=0;spawn()}
+traffic.forEach(t=>{t.y+=(speed+t.speed)*dt*48;if(!t.passed&&t.y>player.y+player.h){t.passed=true;passed++;score+=10;data.daily.dodge=(data.daily.dodge||0)+1}});
+traffic=traffic.filter(t=>t.y<730);
+player.x=laneX(player.lane);
+for(let t of traffic){let hit=player.x<t.x+t.w-7&&player.x+player.w>t.x+7&&player.y<t.y+t.h-8&&player.y+player.h>t.y+8;if(hit){endGame(false);return}}
+distance+=speed*dt*13;score+=dt*2;data.daily.distance=(data.daily.distance||0)+speed*dt*13;data.daily.time=(data.daily.time||0)+dt;
+$('hudDist').textContent=Math.floor(distance)+' m';$('hudScore').textContent=Math.floor(score);$('hudTime').textContent=Math.floor(elapsed)+' s';draw();raf=requestAnimationFrame(loop)}
+function endGame(won){running=false;cancelAnimationFrame(raf);let d=Math.floor(distance),s=Math.floor(score),t=Math.floor(elapsed);data.best=Math.max(data.best,d);data.high=Math.max(data.high,s);data.total+=d;data.bestTime=Math.max(data.bestTime,t);data.played++;if(won)data.clean++;if(d>3500&&currentLevel+1>=data.levelUnlocked&&data.levelUnlocked<levels.length)data.levelUnlocked=Math.min(levels.length,currentLevel+2);
+setupDaily();tasks.forEach(task=>{if((data.daily[task.id]||0)>=task.goal&&!data.dailyDone.includes(task.id))data.dailyDone.push(task.id)});let before=data.unlocked.length;skins.forEach((sk,i)=>{if(sk.ok()&&!data.unlocked.includes(i))data.unlocked.push(i)});save();$('overDist').textContent=d+' m';$('overScore').textContent=s;$('overTime').textContent=t+' s';$('overText').textContent='Gute Fahrt! Versuch es noch einmal und knacke deinen Rekord.';let unlocked=data.unlocked.length>before;$('unlockText').classList.toggle('hidden',!unlocked);$('unlockText').textContent=unlocked?'🎉 Neuer Skin freigeschaltet! Schau in deiner Garage vorbei.':'';show('over')}
+function quitGame(){running=false;cancelAnimationFrame(raf);show('home')}
+function move(dir){if(!running)return;player.lane=Math.max(0,Math.min(laneCount()-1,player.lane+dir))}
+document.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key)){e.preventDefault();move(-1)}if(['ArrowRight','d','D'].includes(e.key)){e.preventDefault();move(1)}if(e.key===' '){e.preventDefault();braking=true}});
+document.addEventListener('keyup',e=>{if(e.key===' ')braking=false});
+$('leftBtn').addEventListener('pointerdown',()=>move(-1));$('rightBtn').addEventListener('pointerdown',()=>move(1));$('brakeBtn').addEventListener('pointerdown',()=>braking=true);['pointerup','pointerleave','pointercancel'].forEach(ev=>$('brakeBtn').addEventListener(ev,()=>braking=false));
+setupDaily();refreshHome();show('home');
+</script>
+</body>
+</html>
